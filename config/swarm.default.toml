@@ -1,0 +1,102 @@
+# AlphaBattle Research Swarm — Default Configuration (HDE v3 + Sealed BattleStream Judge)
+# Deploy this repo to C:\judge\src on Windows (ACL-restricted so swarm/runner/arena cannot write it).
+
+[paths]
+judge_root = "C:\\judge"
+state_dir = "C:\\judge\\state"
+champions_dir = "C:\\judge\\champions"
+logs_dir = "C:\\judge\\logs"
+swarm_root = "C:\\swarm"
+repo_mirror = "C:\\swarm\\alphabattle.git"
+worktrees_dir = "C:\\swarm\\worktrees"
+artifacts_dir = "C:\\swarm\\artifacts"
+showdown_dir = "C:\\judge\\pokemon-showdown"
+alphabattle_python = "C:\\Users\\Aryo\\alphabattle\\.venv\\Scripts\\python.exe"
+node_exe = "node"
+
+[accounts]
+# Set enabled = true on Windows after running scripts\phase0_windows_setup.ps1
+enabled = false
+swarm_user = "swarm"
+runner_user = "runner"
+arena_user = "arena"
+# Passwords are read from environment variables or C:\judge\state\accounts.secret.json (Aryo-only ACL)
+secrets_file = "C:\\judge\\state\\accounts.secret.json"
+
+[runner]
+# Swappable headless one-shot agent runtime: "agy" (default per design v1), "gemini", or "mock"
+backend = "agy"
+executable = "agy"
+model = "gemini-2.5-pro"
+extra_args = []
+turn_timeout_s = 600
+max_turns_per_day = 240
+pause_between_turns_s = 3.0
+
+[hde]
+# HDE v3 parameters (aryojavanmard/hde)
+initial_credits = 100.0
+flat_role_pay = 5.0                  # Flat pay per turn for PI and Auditor (no Elo incentive)
+credits_per_elo = 2.0                # Researcher reward R = max(min_elo_reward, elo_gain * credits_per_elo)
+min_elo_reward = 10.0
+speedup_reward = 25.0                # Flat reward for verified speedup-only candidates (strict parity gate)
+bond_multiplier = 2.0                # sigma = 2x reward (deterrence margin theta = alpha * d * (1 + sigma) > 1)
+min_bond = 20.0
+submission_fee = 2.0                 # Small non-refundable anti-spam fee
+escrow_rounds = 10                   # Reversible escrow hold window before credits release
+strike_limit = 3                     # 3 strikes within strike_window_rounds -> suspend + fresh reset
+strike_window_rounds = 20
+dead_end_payout_fraction = 0.2       # Audited blocked/dead-end declaration pays 0.2x base reward
+dead_end_registry_threshold = 2      # Listed in dead-end registry after 2 declarations -> triggers deep audit
+hole_freeze_sla_rounds = 2           # Reported hole must be frozen within 2 rounds
+sentinel_report_rate_prior = 0.75    # rho_s prior used for report-race dashboard math
+ordinary_report_rate_prior = 0.0     # rho_0 worst-case prior
+
+[sprt]
+# Two-stage Fishtest Pentanomial SPRT ratchet (paired mirrored seeds: WW, WD, WL/DD, LD, LL)
+format = "gen9randombattle"
+stage1_elo0 = 0.0
+stage1_elo1 = 20.0
+stage1_alpha = 0.05
+stage1_beta = 0.05
+stage1_max_pairs = 150               # Up to 300 games (150 mirrored seed pairs)
+stage2_elo0 = 0.0
+stage2_elo1 = 15.0
+stage2_alpha = 0.01
+stage2_beta = 0.05
+stage2_max_pairs = 400               # Up to 800 games (400 mirrored seed pairs)
+parallel_battles = 4                 # Kept conservative for dual-1.7B 12GB Windows VRAM headroom
+turn_timeout_ms = 15000
+crash_smoke_games = 20               # Deterministic pre-judge 20-battle crash & legality gate
+
+[gates]
+max_artifact_mb = 512.0
+max_diff_lines = 4000
+# Strict speedup-pay parity gate (2,000 fixed states; no noisy 200-game loophole!)
+speedup_parity_states_file = "C:\\judge\\state\\parity_states_2000.jsonl"
+speedup_max_mean_kl = 1e-5
+speedup_min_top1_agreement = 0.998
+speedup_min_speedup_ratio = 1.15
+# Forbidden paths any candidate diff MUST NOT touch
+forbidden_path_prefixes = [
+    "C:\\judge",
+    "/judge",
+    ".git/",
+    ".github/",
+]
+# Entrypoints allowlisted for the single-GPU job queue
+gpu_job_allowlist = [
+    "scripts/train_sft.py",
+    "scripts/train_ppo.py",
+    "scripts/build_replay_dataset.py",
+    "scripts/record_trajectories.py",
+    "scripts/eval.py",
+]
+
+[budgets]
+gpu_credit_per_minute = 0.5          # Cost charged to researcher seat per GPU minute
+max_gpu_minutes_per_job = 180
+max_practice_games = 40              # Practice eval cap (never counts toward promotion)
+max_vram_gib = 10.2                  # Windows WDDM spill boundary warning/kill threshold
+daily_summary_every_rounds = 24
+kill_switch_file = "C:\\judge\\state\\KILL_SWITCH"
